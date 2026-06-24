@@ -116,5 +116,3 @@ python3 parse_apple_intelligence.py ~/Cases/Case001/apple_intelligence_report.js
 # Parse with full path
 python3 parse_apple_intelligence.py /Volumes/Evidence/AI_Report.json
 ```
-
-### Expected output
