@@ -4,6 +4,7 @@
 
 An open-source forensic parser for Apple Intelligence Report JSON files. Extracts AI interaction data from iOS, iPadOS, and macOS devices and produces clean, human-readable output suitable for digital forensic analysis.
 
+Note: This only works for Apple Intelligence with ChatGPT conversations
 ---
 
 ## 📋 Table of Contents
