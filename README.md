@@ -20,7 +20,6 @@ An open-source forensic parser for Apple Intelligence Report JSON files. Extract
 - [Screenshots](#-screenshots)
 - [How It Works](#-how-it-works)
 - [Supported Use Cases](#-supported-use-cases)
-- [License](#-license)
 
 ---
 
@@ -117,5 +116,3 @@ python3 parse_apple_intelligence.py ~/Cases/Case001/AI_Report_Device_A.json
 # Parse with full path and specific timezone (Pacific Time UTC-8)
 python3 parse_apple_intelligence.py /Volumes/Evidence/AI_Report.json --tz -8
 ```
-
-### Expected output
