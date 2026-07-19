@@ -1,24 +1,22 @@
 #!/usr/bin/env python3
 """
-Apple Intelligence Report Parser
+Apple Intelligence Report Parsed
 Tool by Bhargav Rathod (malwr4n6)
 ================================================
-Parses Apple Intelligence Report JSON files and produces forensic-ready output in CSV, TXT, and HTML formats.
+Parses Apple Intelligence Report JSON files and produces forensic-ready
+output in CSV, TXT, and HTML formats.
 
 Output columns (in order):
-  Timestamp (UTC), Timestamp (Local), Event ID, User Trigger, Source App, Request, Response
+  Timestamp (UTC), Timestamp (Local), Event ID, User Trigger,
+  Source App, Request, Response
 
 Output files:
-  1. <input_file_name>_parsed.csv
-  2. <input_file_name>_parsed.txt
-  3. <input_file_name>_parsed.html
+  1. apple_intelligence_parsed.csv
+  2. apple_intelligence_parsed.txt
+  3. apple_intelligence_parsed.html
 
 Usage:
-  python parse_apple_intelligence.py <input_file.json> [--tz OFFSET_HOURS]
-
-Options:
-  --tz OFFSET_HOURS   Set the local timezone offset from UTC in hours (e.g., 5.5 for IST, -4 for EDT). 
-                      Defaults to system local time if not specified.
+  python parse_apple_intelligence.py [input_file.json]
 """
 
 import json
@@ -26,11 +24,15 @@ import csv
 import re
 import os
 import sys
-import argparse
 import html as html_mod
 from datetime import datetime, timezone, timedelta
 from collections import Counter
 
+IST = timezone(timedelta(hours=5, minutes=30))
+DEFAULT_INPUT = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)),
+    "Apple_Intelligence_Report8March.json"
+)
 
 USE_CASE_TRIGGER_MAP = {
     "summarization": "Summarize",
@@ -74,13 +76,9 @@ def epoch_to_utc(ts):
         return str(ts)
 
 
-def epoch_to_local(ts, tz_info):
+def epoch_to_local(ts):
     try:
-        if tz_info is None:
-            # Use system local time
-            return datetime.fromtimestamp(ts).astimezone().strftime("%Y-%m-%d %H:%M:%S")
-        else:
-            return datetime.fromtimestamp(ts, tz=tz_info).strftime("%Y-%m-%d %H:%M:%S")
+        return datetime.fromtimestamp(ts, tz=IST).strftime("%Y-%m-%d %H:%M:%S")
     except (OSError, ValueError, TypeError):
         return str(ts)
 
@@ -198,7 +196,7 @@ def detect_platform(records):
     return "macOS"
 
 
-def parse_report(input_file, tz_info):
+def parse_report(input_file):
     with open(input_file, "r", encoding="utf-8") as f:
         data = json.load(f)
     model_reqs = data.get("modelRequests", [])
@@ -210,7 +208,7 @@ def parse_report(input_file, tz_info):
         prompt = e.get("prompt", "")
         records.append({
             "timestamp_utc": epoch_to_utc(ts),
-            "timestamp_local": epoch_to_local(ts, tz_info),
+            "timestamp_local": epoch_to_local(ts),
             "timestamp_raw": ts,
             "event_id": e.get("identifier", ""),
             "user_trigger": extract_user_trigger(e.get("useCase", ""), prompt, e.get("model", "")),
@@ -236,7 +234,7 @@ def parse_report(input_file, tz_info):
         validated = sum(1 for n in nodes if n.get("nodeState") == "Validated")
         records.append({
             "timestamp_utc": epoch_to_utc(ts),
-            "timestamp_local": epoch_to_local(ts, tz_info),
+            "timestamp_local": epoch_to_local(ts),
             "timestamp_raw": ts,
             "event_id": e.get("requestId", ""),
             "user_trigger": extract_user_trigger("", "", adapter),
@@ -280,12 +278,8 @@ def _trunc(text, n=120):
     return c[:n] + "..." if len(c) > n else c
 
 
-def write_txt(records, mc, pc, input_file, path, tz_info, tz_label):
-    if tz_info is None:
-        now = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S %Z")
-    else:
-        now = datetime.now(tz=tz_info).strftime("%Y-%m-%d %H:%M:%S") + f" (UTC{tz_label})"
-        
+def write_txt(records, mc, pc, input_file, path):
+    now = datetime.now(tz=IST).strftime("%Y-%m-%d %H:%M:%S IST")
     platform = detect_platform(records)
     L = []
     w = L.append
@@ -338,12 +332,8 @@ def write_txt(records, mc, pc, input_file, path, tz_info, tz_label):
     print(f"  [+] TXT:  {path}")
 
 
-def write_html(records, mc, pc, input_file, path, tz_info, tz_label):
-    if tz_info is None:
-        now = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S %Z")
-    else:
-        now = datetime.now(tz=tz_info).strftime("%Y-%m-%d %H:%M:%S") + f" (UTC{tz_label})"
-        
+def write_html(records, mc, pc, input_file, path):
+    now = datetime.now(tz=IST).strftime("%Y-%m-%d %H:%M:%S IST")
     platform = detect_platform(records)
     mr = [r for r in records if r["record_type"] == "Model_Request"]
     pr = [r for r in records if r["record_type"] == "PCC_Request"]
@@ -590,4 +580,126 @@ function filterCols() {{
   const rows = document.querySelectorAll('#modelTable tbody tr');
   const filters = [];
   for (let i = 0; i <= 7; i++) {{
-    const el 
+    const el = document.getElementById('f' + i);
+    if (!el) {{ filters.push(''); continue; }}
+    let val = el.value;
+    if (el.type === 'datetime-local' && val) {{
+      val = val.replace('T', ' ');
+    }}
+    filters.push(val.toLowerCase());
+  }}
+  rows.forEach(row => {{
+    let show = true;
+    for (let i = 0; i <= 7; i++) {{
+      if (!filters[i]) continue;
+      const cell = row.cells[i + 1];
+      if (!cell) {{ show = false; break; }}
+      const cellText = cell.textContent.toLowerCase();
+      if (i <= 1) {{
+        if (cellText < filters[i]) {{ show = false; break; }}
+      }} else {{
+        if (!cellText.includes(filters[i])) {{ show = false; break; }}
+      }}
+    }}
+    row.style.display = show ? '' : 'none';
+  }});
+}}
+
+let sortDir = {{}};
+function sortTable(colIdx) {{
+  const table = document.getElementById('modelTable');
+  const tbody = table.querySelector('tbody');
+  const rows = Array.from(tbody.querySelectorAll('tr'));
+  sortDir[colIdx] = !sortDir[colIdx];
+  const dir = sortDir[colIdx] ? 1 : -1;
+  rows.sort((a, b) => {{
+    return a.cells[colIdx].textContent.trim()
+      .localeCompare(b.cells[colIdx].textContent.trim()) * dir;
+  }});
+  rows.forEach(r => tbody.appendChild(r));
+}}
+
+function toggleAll(master) {{
+  document.querySelectorAll('#modelTable .row-check').forEach(cb => {{
+    const row = cb.closest('tr');
+    if (row.style.display !== 'none') {{
+      cb.checked = master.checked;
+      row.classList.toggle('selected', master.checked);
+    }}
+  }});
+  updateCount();
+}}
+function selectAll() {{
+  document.querySelectorAll('#modelTable .row-check').forEach(cb => {{
+    const row = cb.closest('tr');
+    if (row.style.display !== 'none') {{
+      cb.checked = true; row.classList.add('selected');
+    }}
+  }});
+  document.getElementById('checkAll').checked = true;
+  updateCount();
+}}
+function deselectAll() {{
+  document.querySelectorAll('#modelTable .row-check').forEach(cb => {{
+    cb.checked = false; cb.closest('tr').classList.remove('selected');
+  }});
+  document.getElementById('checkAll').checked = false;
+  updateCount();
+}}
+function updateCount() {{
+  const n = document.querySelectorAll('#modelTable .row-check:checked').length;
+  document.getElementById('selCount').textContent = n + ' selected';
+}}
+function copySelected() {{
+  const checked = document.querySelectorAll('#modelTable .row-check:checked');
+  if (!checked.length) {{ alert('No rows selected.'); return; }}
+  let text = 'Timestamp (UTC)\\tTimestamp (Local)\\tEvent ID\\tUser Trigger\\tUse Case (Raw)\\tSource App\\tRequest\\tResponse\\n';
+  checked.forEach(cb => {{
+    const cells = cb.closest('tr').querySelectorAll('td');
+    const vals = [];
+    for (let i = 1; i <= 8; i++) vals.push(cells[i] ? cells[i].textContent.trim() : '');
+    text += vals.join('\\t') + '\\n';
+  }});
+  navigator.clipboard.writeText(text).then(() => {{
+    alert(checked.length + ' row(s) copied to clipboard.');
+  }}).catch(() => {{
+    const ta = document.createElement('textarea');
+    ta.value = text; document.body.appendChild(ta);
+    ta.select(); document.execCommand('copy');
+    document.body.removeChild(ta);
+    alert(checked.length + ' row(s) copied to clipboard.');
+  }});
+}}
+document.querySelectorAll('#modelTable .row-check').forEach(cb => {{
+  cb.addEventListener('change', () => {{
+    cb.closest('tr').classList.toggle('selected', cb.checked);
+    updateCount();
+  }});
+}});
+</script>
+</body>
+</html>"""
+
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(out)
+    print(f"  [+] HTML: {path}")
+
+
+def main():
+    input_file = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_INPUT
+    if not os.path.isfile(input_file):
+        print(f"[ERROR] File not found: {input_file}")
+        sys.exit(1)
+    print(f"[*] Parsing: {input_file}")
+    records, mc, pc = parse_report(input_file)
+    print(f"[*] Found {mc} model requests, {pc} PCC requests")
+    d = os.path.dirname(os.path.abspath(input_file))
+    print("[*] Writing output files...")
+    write_csv(records, os.path.join(d, "apple_intelligence_parsed.csv"))
+    write_txt(records, mc, pc, input_file, os.path.join(d, "apple_intelligence_parsed.txt"))
+    write_html(records, mc, pc, input_file, os.path.join(d, "apple_intelligence_parsed.html"))
+    print("[*] Done!")
+
+
+if __name__ == "__main__":
+    main()
